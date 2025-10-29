@@ -12,7 +12,6 @@ function mapCountryLocation(item: ArrivalLocation): ArrivalLocation {
         name: item.name,
         friendlyUrl: item.friendlyUrl,
         type: item.type,
-        parent: item.parent,
     };
 }
 

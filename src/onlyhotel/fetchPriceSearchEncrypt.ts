@@ -1,10 +1,4 @@
 import {doRequestToServer, ONLY_HOTEL_ENDPOINTS} from "../api";
-import {
-    ArrivalLocation,
-    isHotelLocation,
-    OnlyHotelPriceSearchEncryptPayload,
-    OnlyHotelPriceSearchEncryptResponse,
-} from "../types";
 import {addFilters} from "../utils";
 import {API_CONFIG} from "../constants";
 
@@ -74,21 +68,11 @@ export async function fetchPriceSearchEncrypt(
     if (!Array.isArray(locations) || locations.length === 0) {
         throw new Error("locations array cannot be empty");
     }
-    if (!Array.isArray(dates) || dates.length !== 2 || !dates[0] || !dates[1]) {
-        throw new Error("dates must be a tuple ['YYYY-MM-DD','YYYY-MM-DD']");
-    }
-    if (!Number.isFinite(nights) || nights <= 0) {
-        throw new Error("nights must be a positive number");
-    }
 
     const hasHotelLocation = locations.some(isHotelLocation);
-
     const payload = hasHotelLocation
         ? buildPayloadForHotel(locations, dates, nights, filters)
         : buildPayloadForCountry(locations, dates, nights, filters);
 
-    return await doRequestToServer<
-        OnlyHotelPriceSearchEncryptResponse,
-        OnlyHotelPriceSearchEncryptPayload
-    >(ONLY_HOTEL_ENDPOINTS.PRICE_SEARCH_ENCRYPT, payload, "POST");
+    return await doRequestToServer(ONLY_HOTEL_ENDPOINTS.PRICE_SEARCH_ENCRYPT, payload, "POST");
 }
