@@ -60,9 +60,18 @@ describe("linkSearchParams", () => {
             "data-search-destination": "Египет",
             "data-search-depth-days": "21",
             "data-search-nights": "10",
-            "data-search-filter-stars": "5stars",
+            "data-search-filter-stars": "5",
+            "data-search-filter-hotel-kinds": "special,boutique",
+            "data-search-filter-meal-types": "all-inclusive,breakfast",
             "data-search-filter-price": "0-250000",
-            "data-search-filter-tags": "elite,privatebeach",
+            "data-search-filter-concepts": "elite-service,coral-family-club",
+            "data-search-filter-beach-distance": "250m",
+            "data-search-filter-airport-distance": "30km",
+            "data-search-filter-beach-types": "sand",
+            "data-search-filter-water-entry": "sand",
+            "data-search-filter-beach-ownership": "private",
+            "data-search-filter-water-features": "slides,heated-pool",
+            "data-search-filter-kids-features": "mini-club,kids-pool",
         });
 
         const result = extractLinkSearchParams(target);
@@ -73,9 +82,18 @@ describe("linkSearchParams", () => {
             nights: 10,
             passengers: defaultPassengers,
             filters: {
-                stars: ["5stars"],
+                stars: ["5"],
+                hotelKinds: ["special", "boutique"],
+                mealTypes: ["all-inclusive", "breakfast"],
                 price: "0-250000",
-                tags: ["elite", "privatebeach"],
+                concepts: ["elite-service", "coral-family-club"],
+                beachDistance: ["250m"],
+                airportDistance: ["30km"],
+                beachTypes: ["beach-type-sand"],
+                waterEntry: ["water-entry-sand"],
+                beachOwnership: ["beach-ownership-private"],
+                waterFeatures: ["slides", "heated-pool"],
+                kidsFeatures: ["mini-club", "kids-pool"],
             },
         });
     });
@@ -85,7 +103,7 @@ describe("linkSearchParams", () => {
             "data-search-destination": "Турция",
             "data-search-period": "2026-10-13..2026-10-26",
             "data-search-nights": "7",
-            "data-search-filter-stars": "5stars,4stars",
+            "data-search-filter-stars": "5,4",
         });
 
         const result = extractLinkSearchParams(target);
@@ -96,8 +114,22 @@ describe("linkSearchParams", () => {
             nights: 7,
             passengers: defaultPassengers,
             filters: {
-                stars: ["5stars", "4stars"],
+                stars: ["5", "4"],
             },
+        });
+    });
+
+    it("merges canonical structured filters with legacy tag fallback", () => {
+        const target = createAnchor({
+            "data-search-destination": "Турция",
+            "data-search-depth-days": "14",
+            "data-search-filter-concepts": "deluxe",
+            "data-search-filter-tags": "elite,privatebeach",
+        });
+
+        expect(extractLinkSearchParams(target).filters).toEqual({
+            concepts: ["deluxe"],
+            tags: ["elite", "privatebeach"],
         });
     });
 
@@ -170,6 +202,66 @@ describe("linkSearchParams", () => {
         });
 
         expect(() => extractLinkSearchParams(target)).toThrow("Invalid JSON in data-search-passengers");
+    });
+
+    it("throws on invalid stars token", () => {
+        const target = createAnchor({
+            "data-search-destination": "Турция",
+            "data-search-depth-days": "14",
+            "data-search-filter-stars": "9",
+        });
+
+        expect(() => extractLinkSearchParams(target)).toThrow(
+            "Invalid value(s) in data-search-filter-stars: 9",
+        );
+    });
+
+    it("throws on invalid concept token", () => {
+        const target = createAnchor({
+            "data-search-destination": "Египет",
+            "data-search-depth-days": "14",
+            "data-search-filter-concepts": "vip-only",
+        });
+
+        expect(() => extractLinkSearchParams(target)).toThrow(
+            "Invalid value(s) in data-search-filter-concepts: vip-only",
+        );
+    });
+
+    it("throws on invalid price range format", () => {
+        const target = createAnchor({
+            "data-search-destination": "Египет",
+            "data-search-depth-days": "14",
+            "data-search-filter-price": "abc",
+        });
+
+        expect(() => extractLinkSearchParams(target)).toThrow(
+            "Invalid range format in data-search-filter-price: abc",
+        );
+    });
+
+    it("throws on reversed price range", () => {
+        const target = createAnchor({
+            "data-search-destination": "Египет",
+            "data-search-depth-days": "14",
+            "data-search-filter-price": "300000-100000",
+        });
+
+        expect(() => extractLinkSearchParams(target)).toThrow(
+            "Invalid range in data-search-filter-price: min cannot be greater than max",
+        );
+    });
+
+    it("throws on invalid airport distance token", () => {
+        const target = createAnchor({
+            "data-search-destination": "ОАЭ",
+            "data-search-depth-days": "14",
+            "data-search-filter-airport-distance": "120km",
+        });
+
+        expect(() => extractLinkSearchParams(target)).toThrow(
+            "Invalid value(s) in data-search-filter-airport-distance: 120km",
+        );
     });
 
     it("resolves dates from explicit period first", () => {

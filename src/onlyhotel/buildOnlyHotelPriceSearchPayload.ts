@@ -6,12 +6,14 @@ import {
     ReservationType,
     SearchPeriod,
 } from "../shared/domain/types";
-import {OnlyHotelPriceSearchEncryptPayload} from "../shared/api/types";
+import {
+    OnlyHotelEncryptArrivalLocation,
+    OnlyHotelPriceSearchEncryptPayload,
+} from "../shared/api/types";
 import {
     buildAdditionalFilters,
     buildDefaultPagingCriteria,
     buildDefaultRoomCriterias,
-    toArrivalLocationCriteria,
 } from "../shared/domain/searchPayload";
 
 interface BuildOnlyHotelPriceSearchPayloadParams {
@@ -22,6 +24,16 @@ interface BuildOnlyHotelPriceSearchPayloadParams {
     passengers: Passenger[];
 }
 
+function toOnlyHotelEncryptArrivalLocations(
+    locations: ArrivalLocation[],
+): OnlyHotelEncryptArrivalLocation[] {
+    return locations.map((location) => ({
+        id: location.id,
+        type: location.type,
+        ...(location.friendlyUrl ? {friendlyUrl: location.friendlyUrl} : {}),
+    }));
+}
+
 export function buildOnlyHotelPriceSearchPayload(
     params: BuildOnlyHotelPriceSearchPayloadParams,
 ): OnlyHotelPriceSearchEncryptPayload {
@@ -29,7 +41,7 @@ export function buildOnlyHotelPriceSearchPayload(
 
     return {
         beginDates: [startDate, endDate],
-        arrivalLocations: toArrivalLocationCriteria(params.locations),
+        arrivalLocations: toOnlyHotelEncryptArrivalLocations(params.locations),
         nights: [{value: params.nights}],
         roomCriterias: buildDefaultRoomCriterias(params.passengers),
         reservationType: ReservationType.OnlyHotel,

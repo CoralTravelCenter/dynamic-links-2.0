@@ -119,7 +119,7 @@ describe("dynamic link search strategies", () => {
             "data-search-destination": "Турция",
             "data-search-period": "2026-08-01..2026-08-08",
             "data-search-nights": "7",
-            "data-search-filter-stars": "5stars",
+            "data-search-filter-stars": "5",
         });
 
         const strategy = getDynamicLinkSearchStrategy("onlyhotel");

@@ -83,4 +83,18 @@ describe("buildOnlyHotelPriceSearchPayload", () => {
             {passengerType: 1, age: 8},
         ]);
     });
+
+    it("preserves friendlyUrl in onlyhotel encrypt arrival locations", () => {
+        const payload = buildOnlyHotelPriceSearchPayload({
+            locations: [{id: "12-0", type: 0, name: "Египет", friendlyUrl: "egipet"}],
+            dates: ["2026-07-01", "2026-07-08"],
+            nights: 7,
+            passengers: SEARCH_DEFAULTS.passengers.map((passenger) => ({...passenger})),
+            filters: null,
+        });
+
+        expect(payload.arrivalLocations).toEqual([
+            {id: "12-0", type: 0, friendlyUrl: "egipet"},
+        ]);
+    });
 });

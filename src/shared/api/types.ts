@@ -1,6 +1,5 @@
 import {
     type ArrivalLocation,
-    type ArrivalLocationCriteria,
     type DepartureLocation,
     type Filter,
     type ISODateString,
@@ -104,7 +103,7 @@ export interface OnlyHotelPriceSearchEncryptPayload {
     imageSizes: number[];
     categories: unknown[];
     additionalFilters: Filter[];
-    arrivalLocations: ArrivalLocationCriteria[];
+    arrivalLocations: OnlyHotelEncryptArrivalLocation[];
 }
 
 export interface OnlyHotelPriceSearchEncryptResponse
@@ -112,6 +111,12 @@ export interface OnlyHotelPriceSearchEncryptResponse
 }
 
 export interface PackageEncryptArrivalLocation {
+    id: string;
+    type: number;
+    friendlyUrl?: string;
+}
+
+export interface OnlyHotelEncryptArrivalLocation {
     id: string;
     type: number;
     friendlyUrl?: string;

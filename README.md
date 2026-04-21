@@ -61,6 +61,107 @@ Userscript/runtime для динамических ссылок поиска н�
 - при отсутствии `nights` используется `7`
 - при отсутствии room/passenger overrides используется `2 adults`
 
+## Markup Contract
+
+### Канонические `data-search-*`
+
+| Attribute | Тип | Формат | Комментарий |
+| --- | --- | --- | --- |
+| `data-search-type` | enum | `onlyhotel` \| `package` | Определяет search strategy |
+| `data-search-destination` | CSV string | `Турция,Египет` | Список стран и/или точечных отелей |
+| `data-search-period` | period tuple | `["2026-08-01", "2026-08-08"]` | Канонический формат периода |
+| `data-search-depth-days` | integer | `14` | Используется, если `period` не задан |
+| `data-search-nights` | integer | `7` | Количество ночей |
+| `data-search-passengers` | JSON array | `[{"passengerType":0,"age":35}]` | Переопределяет дефолтных туристов |
+
+### Канонические filter-атрибуты
+
+Общие правила:
+
+- multi-select: CSV строка
+- single-select: одно значение
+- range: `min-max`
+- если атрибут не указан, фильтр не применяется
+
+| Attribute | Тип | Допустимые значения |
+| --- | --- | --- |
+| `data-search-filter-stars` | multi-select | `5`, `4`, `3`, `2` |
+| `data-search-filter-hotel-kinds` | multi-select | `special`, `boutique`, `cruise` |
+| `data-search-filter-meal-types` | multi-select | `ultra-all-inclusive`, `all-inclusive`, `full-board`, `half-board`, `breakfast`, `no-meals`, `special-meals` |
+| `data-search-filter-concepts` | multi-select | `spa`, `elite-service`, `starway-award`, `adults-only`, `deluxe`, `excursions`, `coral-family-club`, `coral-group-hotels`, `aquapark` |
+| `data-search-filter-price` | range | `100000-250000` |
+| `data-search-filter-beach-distance` | single-select | `50m`, `250m`, `500m` |
+| `data-search-filter-airport-distance` | single-select | `30km`, `60km`, `90km` |
+| `data-search-filter-beach-types` | multi-select | `pebble`, `sand`, `platform`, `pebble-and-sand`, `rocky` |
+| `data-search-filter-water-entry` | multi-select | `pebble`, `sand`, `pebble-and-sand`, `rocky` |
+| `data-search-filter-beach-ownership` | multi-select | `private`, `public`, `private-in-public` |
+| `data-search-filter-water-features` | multi-select | `slides`, `child-slides`, `adult-pool`, `heated-pool`, `indoor-pool` |
+| `data-search-filter-kids-features` | multi-select | `mini-club`, `kids-animation`, `kids-pool`, `kids-menu`, `kids-corner`, `potty`, `playground`, `high-chair`, `stroller`, `crib`, `nanny` |
+
+### Legacy / Fallback
+
+Эти атрибуты поддерживаются для совместимости, но не являются целевым публичным контрактом:
+
+| Attribute | Статус | Комментарий |
+| --- | --- | --- |
+| `data-search-filter` | legacy | Старый JSON/JSON-ish фильтр-объект |
+| `data-search-filter-tags` | legacy | Смешанный список старых tag-токенов |
+| `data-search-pearson` | legacy alias | Старое имя для `data-search-passengers` |
+| `data-search-period="YYYY-MM-DD..YYYY-MM-DD"` | legacy format | Компактный формат периода всё ещё поддерживается |
+
+### Эталонные примеры
+
+`onlyhotel` minimal:
+
+```html
+<a
+  href="#"
+  data-search-type="onlyhotel"
+  data-search-destination="Турция"
+  data-search-period='["2026-08-01", "2026-08-08"]'
+  data-search-nights="7"
+>
+```
+
+`package` minimal:
+
+```html
+<a
+  href="#"
+  data-search-type="package"
+  data-search-destination="Египет"
+  data-search-depth-days="14"
+>
+```
+
+`package` with filters:
+
+```html
+<a
+  href="#"
+  data-search-type="package"
+  data-search-destination="ОАЭ"
+  data-search-period='["2026-09-10", "2026-09-17"]'
+  data-search-filter-stars="5,4"
+  data-search-filter-meal-types="ultra-all-inclusive,all-inclusive"
+  data-search-filter-concepts="coral-family-club"
+  data-search-filter-price="100000-250000"
+  data-search-filter-beach-ownership="private"
+>
+```
+
+`custom passengers`:
+
+```html
+<a
+  href="#"
+  data-search-type="onlyhotel"
+  data-search-destination="Турция"
+  data-search-period='["2026-08-15", "2026-08-22"]'
+  data-search-passengers='[{"passengerType":0,"age":35},{"passengerType":0,"age":33},{"passengerType":1,"age":8}]'
+>
+```
+
 ### Что важно
 
 - `monkey` отделен от production build по `mode`

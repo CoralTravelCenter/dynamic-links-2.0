@@ -1,4 +1,9 @@
-import {HTML_ATTRIBUTES, SEARCH_DEFAULTS} from "../../constants";
+import {
+    FILTER_ATTRIBUTE_VALUE_MAPS,
+    FILTERS,
+    HTML_ATTRIBUTES,
+    SEARCH_DEFAULTS,
+} from "../../constants";
 import {
     OnlyHotelSearchParams,
     PackageSearchParams,
@@ -69,6 +74,98 @@ function parseListAttribute(value: string | null): string[] {
         .filter(Boolean);
 }
 
+function normalizeFilterToken(value: string): string {
+    return value.trim().toLowerCase();
+}
+
+function formatInvalidValuesError(attributeName: string, invalidValues: string[]): string {
+    return `Invalid value(s) in ${attributeName}: ${invalidValues.join(", ")}`;
+}
+
+function parseMappedListAttribute(
+    target: HTMLAnchorElement,
+    attributeName: string,
+    valueMap: Record<string, string>,
+): string[] {
+    const rawValues = parseListAttribute(target.getAttribute(attributeName));
+    if (!rawValues.length) {
+        return [];
+    }
+
+    const invalidValues = rawValues.filter((value) => !(normalizeFilterToken(value) in valueMap));
+    if (invalidValues.length) {
+        throw new Error(formatInvalidValuesError(attributeName, invalidValues));
+    }
+
+    return rawValues.map((value) => valueMap[normalizeFilterToken(value)]);
+}
+
+function parseMappedSingleValueAttribute(
+    target: HTMLAnchorElement,
+    attributeName: string,
+    valueMap: Record<string, string>,
+): string {
+    const rawValue = target.getAttribute(attributeName)?.trim();
+    if (!rawValue) {
+        return "";
+    }
+
+    const normalizedValue = normalizeFilterToken(rawValue);
+    const mappedValue = valueMap[normalizedValue];
+
+    if (!mappedValue) {
+        throw new Error(formatInvalidValuesError(attributeName, [rawValue]));
+    }
+
+    return mappedValue;
+}
+
+function parseRangeAttribute(
+    target: HTMLAnchorElement,
+    attributeName: string,
+): string {
+    const rawValue = target.getAttribute(attributeName)?.trim();
+    if (!rawValue) {
+        return "";
+    }
+
+    const match = rawValue.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!match) {
+        throw new Error(`Invalid range format in ${attributeName}: ${rawValue}`);
+    }
+
+    const minValue = Number.parseInt(match[1], 10);
+    const maxValue = Number.parseInt(match[2], 10);
+
+    if (minValue > maxValue) {
+        throw new Error(`Invalid range in ${attributeName}: min cannot be greater than max`);
+    }
+
+    return `${minValue}-${maxValue}`;
+}
+
+function parseLegacyTagsAttribute(target: HTMLAnchorElement): string[] {
+    const rawValues = parseListAttribute(target.getAttribute(HTML_ATTRIBUTES.FILTER_TAGS));
+    if (!rawValues.length) {
+        return [];
+    }
+
+    const invalidValues = rawValues.filter((value) => {
+        const normalizedValue = normalizeFilterToken(value);
+        return !(normalizedValue in FILTER_ATTRIBUTE_VALUE_MAPS.legacyTags) && !(normalizedValue in FILTERS);
+    });
+
+    if (invalidValues.length) {
+        throw new Error(formatInvalidValuesError(HTML_ATTRIBUTES.FILTER_TAGS, invalidValues));
+    }
+
+    return rawValues.map((value) => {
+        const normalizedValue = normalizeFilterToken(value);
+        return FILTER_ATTRIBUTE_VALUE_MAPS.legacyTags[normalizedValue as keyof typeof FILTER_ATTRIBUTE_VALUE_MAPS.legacyTags]
+            ?? normalizedValue;
+    });
+}
+
 function cloneDefaultPassengers(): Passenger[] {
     return SEARCH_DEFAULTS.passengers.map((passenger) => ({...passenger}));
 }
@@ -125,10 +222,63 @@ function parsePassengers(target: HTMLAnchorElement): Passenger[] {
 }
 
 function parseStructuredFilters(target: HTMLAnchorElement): ParsedFilters {
-    const stars = parseListAttribute(target.getAttribute(HTML_ATTRIBUTES.FILTER_STARS));
-    const price = target.getAttribute(HTML_ATTRIBUTES.FILTER_PRICE)?.trim() ?? "";
-    const tags = parseListAttribute(target.getAttribute(HTML_ATTRIBUTES.FILTER_TAGS));
-    const beachDistance = target.getAttribute(HTML_ATTRIBUTES.FILTER_BEACH_DISTANCE)?.trim() ?? "";
+    const stars = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_STARS,
+        FILTER_ATTRIBUTE_VALUE_MAPS.stars,
+    );
+    const hotelKinds = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_HOTEL_KINDS,
+        FILTER_ATTRIBUTE_VALUE_MAPS.hotelKinds,
+    );
+    const mealTypes = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_MEAL_TYPES,
+        FILTER_ATTRIBUTE_VALUE_MAPS.mealTypes,
+    );
+    const concepts = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_CONCEPTS,
+        FILTER_ATTRIBUTE_VALUE_MAPS.concepts,
+    );
+    const price = parseRangeAttribute(target, HTML_ATTRIBUTES.FILTER_PRICE);
+    const beachDistance = parseMappedSingleValueAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_BEACH_DISTANCE,
+        FILTER_ATTRIBUTE_VALUE_MAPS.beachDistance,
+    );
+    const airportDistance = parseMappedSingleValueAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_AIRPORT_DISTANCE,
+        FILTER_ATTRIBUTE_VALUE_MAPS.airportDistance,
+    );
+    const beachTypes = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_BEACH_TYPES,
+        FILTER_ATTRIBUTE_VALUE_MAPS.beachTypes,
+    );
+    const waterEntry = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_WATER_ENTRY,
+        FILTER_ATTRIBUTE_VALUE_MAPS.waterEntry,
+    );
+    const beachOwnership = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_BEACH_OWNERSHIP,
+        FILTER_ATTRIBUTE_VALUE_MAPS.beachOwnership,
+    );
+    const waterFeatures = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_WATER_FEATURES,
+        FILTER_ATTRIBUTE_VALUE_MAPS.waterFeatures,
+    );
+    const kidsFeatures = parseMappedListAttribute(
+        target,
+        HTML_ATTRIBUTES.FILTER_KIDS_FEATURES,
+        FILTER_ATTRIBUTE_VALUE_MAPS.kidsFeatures,
+    );
+    const tags = parseLegacyTagsAttribute(target);
 
     const nextFilters: Record<string, unknown> = {};
 
@@ -136,16 +286,52 @@ function parseStructuredFilters(target: HTMLAnchorElement): ParsedFilters {
         nextFilters.stars = stars;
     }
 
+    if (hotelKinds.length) {
+        nextFilters.hotelKinds = hotelKinds;
+    }
+
+    if (mealTypes.length) {
+        nextFilters.mealTypes = mealTypes;
+    }
+
+    if (concepts.length) {
+        nextFilters.concepts = concepts;
+    }
+
     if (price) {
         nextFilters.price = price;
     }
 
-    if (tags.length) {
-        nextFilters.tags = tags;
-    }
-
     if (beachDistance) {
         nextFilters.beachDistance = [beachDistance];
+    }
+
+    if (airportDistance) {
+        nextFilters.airportDistance = [airportDistance];
+    }
+
+    if (beachTypes.length) {
+        nextFilters.beachTypes = beachTypes;
+    }
+
+    if (waterEntry.length) {
+        nextFilters.waterEntry = waterEntry;
+    }
+
+    if (beachOwnership.length) {
+        nextFilters.beachOwnership = beachOwnership;
+    }
+
+    if (waterFeatures.length) {
+        nextFilters.waterFeatures = waterFeatures;
+    }
+
+    if (kidsFeatures.length) {
+        nextFilters.kidsFeatures = kidsFeatures;
+    }
+
+    if (tags.length) {
+        nextFilters.tags = tags;
     }
 
     return Object.keys(nextFilters).length ? nextFilters : null;
