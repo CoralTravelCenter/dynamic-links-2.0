@@ -1,5 +1,13 @@
-import {ArrivalLocation, PackageAvailableDatesResponse} from "../types";
+import {
+    PackageAvailableDatesRequestPayload,
+    PackageAvailableDatesResponse,
+} from "../shared/api/types";
+import {ArrivalLocation} from "../shared/domain/types";
 import {doRequestToServer, PACKAGE_ENDPOINTS} from "../api";
+import {dynamicLinksQueryConfig} from "../shared/query/config";
+import {fetchDynamicLinksQuery} from "../shared/query/fetchQuery";
+import {dynamicLinksQueryKeys} from "../shared/query/keys";
+import {buildPackageAvailableDatesRequestPayload} from "./buildPackageRequestPayloads";
 
 /**
  * Выполняет запрос к API PackageTour для получения доступных дат
@@ -15,19 +23,14 @@ export async function fetchPackageAvailableDates(
         throw new Error("Arrival locations array cannot be empty");
     }
 
-    const body = {
-        departureLocations: [{
-            id: "2671-5", // либо получай из конфига/контекста
-            name: "Москва",
-            type: 5,
-            friendlyUrl: "moskva"
-        }],
-        arrivalLocations
-    };
-
-    return await doRequestToServer<PackageAvailableDatesResponse>(
-        PACKAGE_ENDPOINTS.LIST_AVAILABLE_DATES,
-        body,
-        "POST"
-    );
+    return fetchDynamicLinksQuery({
+        queryKey: dynamicLinksQueryKeys.packageAvailableDates(arrivalLocations),
+        staleTime: dynamicLinksQueryConfig.packageAvailableDates.staleTime,
+        gcTime: dynamicLinksQueryConfig.packageAvailableDates.gcTime,
+        persistMaxAge: dynamicLinksQueryConfig.packageAvailableDates.persistMaxAge,
+        queryFn: () => doRequestToServer<PackageAvailableDatesResponse, PackageAvailableDatesRequestPayload>(
+            PACKAGE_ENDPOINTS.LIST_AVAILABLE_DATES,
+            buildPackageAvailableDatesRequestPayload(arrivalLocations),
+        ),
+    });
 }

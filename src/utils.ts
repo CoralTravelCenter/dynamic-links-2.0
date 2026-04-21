@@ -1,30 +1,13 @@
-import {FILTERS} from "./constants";
-import {ArrivalLocation, Filter, OnlyHotelArrivalLocationResponse, PackageArrivalLocationResponse} from "./types";
-
-/**
- * Ожидает готовности React приложения, проверяя, что указанный элемент
- * отрендерился с положительной высотой
- *
- * @param selector - CSS селектор для контейнера React приложения
- * @param timeout - Максимальное время ожидания в миллисекундах
- * @returns Promise, который разрешается когда React приложение готово
- */
-export async function hostReactAppReady(
-    selector: string = "#__next > div",
-    timeout: number = 200,
-): Promise<void> {
-    return new Promise((resolve) => {
-        const checkReady = (): void => {
-            const element = document.querySelector(selector);
-            if (element instanceof HTMLElement && element.getBoundingClientRect().height > 0) {
-                resolve();
-            } else {
-                setTimeout(checkReady, timeout);
-            }
-        };
-        checkReady();
-    });
-}
+import {
+    FILTERS,
+    SEARCH_DEFAULTS,
+} from "./constants";
+import {
+    ArrivalLocation,
+    Filter,
+    ParsedFilters,
+    SearchPeriod,
+} from "./shared/domain/types";
 
 /**
  * Форматирует объект Date в строку формата YYYY-MM-DD
@@ -41,15 +24,10 @@ export function formatDate(date: Date): string {
 
 /**
  * Преобразует объект фильтров (например { stars: ['5stars','4stars'], price: '0-150000' })
- * в массив Filter, всегда добавляя 'available' как базовый фильтр.
+ * в массив Filter без клиентских дефолтов.
  */
 export function addFilters(filtersObj: Record<string, any>): Filter[] {
     const result: Filter[] = [];
-
-    // 1) всегда добавляем available
-    if (FILTERS.available) {
-        result.push(structuredClone(FILTERS.available));
-    }
 
     if (!filtersObj || typeof filtersObj !== "object") {
         return result;
@@ -103,13 +81,19 @@ export function parseIntSafe(value: string | null, fallback: number): number {
  * @returns Кортеж содержащий [startDate, endDate] в формате YYYY-MM-DD
  * @throws Error если depth или nights невалидные
  */
-export function calculateDates(depth: number | undefined, nights: number | undefined): [string, string] {
+export function calculateDates(depth: number | undefined, nights: number | undefined): SearchPeriod {
+    const resolvedDepth = typeof depth === "number" && Number.isFinite(depth)
+        ? depth
+        : SEARCH_DEFAULTS.depthDays;
+    const resolvedNights = typeof nights === "number" && Number.isFinite(nights)
+        ? nights
+        : SEARCH_DEFAULTS.nights;
     const today = new Date();
     const startDate = new Date(today);
-    startDate.setDate(today.getDate() + depth);
+    startDate.setDate(today.getDate() + resolvedDepth);
 
     const endDate = new Date(startDate);
-    endDate.setDate(startDate.getDate() + nights);
+    endDate.setDate(startDate.getDate() + resolvedNights);
 
     return [formatDate(startDate), formatDate(endDate)];
 }
@@ -119,7 +103,7 @@ export function calculateDates(depth: number | undefined, nights: number | undef
  * которые точно совпадают по имени с заданным списком,
  * и удаляет дубликаты по ID.
  *
- * @param {OnlyHotelArrivalLocationResponse[] | PackageArrivalLocationResponse[]} responses
+ * @param responses
  *   Список ответов API, каждый из которых содержит массив locations.
  *
  * @param {string[]} requestedNames
@@ -129,7 +113,7 @@ export function calculateDates(depth: number | undefined, nights: number | undef
  *   Массив уникальных ArrivalLocation, у которых имя совпало с одним из requestedNames.
  */
 export function filterUniqueMatchingHotels(
-    responses: OnlyHotelArrivalLocationResponse[] | PackageArrivalLocationResponse[],
+    responses: Array<{ result?: { locations?: ArrivalLocation[] } }>,
     requestedNames: string[]
 ): ArrivalLocation[] {
     if (!responses?.length || !requestedNames?.length) return [];
@@ -160,7 +144,7 @@ function normalizeJsonish(input: string): string {
     return s;
 }
 
-export function parseFilters(filtersAttr: string | null): Record<string, unknown> | null {
+export function parseFilters(filtersAttr: string | null): ParsedFilters {
     if (!filtersAttr) return null;
     try {
         return JSON.parse(filtersAttr);

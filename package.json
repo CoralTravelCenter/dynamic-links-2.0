@@ -6,17 +6,20 @@
   "scripts": {
     "proxy": "lcp --proxyUrl https://b2capi.coral.ru --port 8010",
     "dev": "vite",
+    "dev:monkey": "vite --mode monkey",
     "build": "tsc && vite build",
+    "build:monkey": "vite build --mode monkey",
+    "test": "vitest run",
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@types/lodash-es": "^4.17.12",
+    "@types/node": "^25.6.0",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
-    "vite-plugin-monkey": "^5.0.3"
+    "vite-plugin-monkey": "^5.0.3",
+    "vitest": "^4.1.4"
   },
   "dependencies": {
-    "lodash-es": "^4.17.21",
-    "lodash.uniqby": "^4.7.0"
+    "@tanstack/query-core": "^5.97.0"
   }
 }

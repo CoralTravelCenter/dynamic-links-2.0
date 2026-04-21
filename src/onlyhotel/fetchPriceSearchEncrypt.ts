@@ -1,58 +1,19 @@
 import {doRequestToServer, ONLY_HOTEL_ENDPOINTS} from "../api";
-import {addFilters} from "../utils";
-import {API_CONFIG} from "../constants";
-
-/**
- * Создаёт payload для поиска по конкретным отелям (type=7)
- */
-function buildPayloadForHotel(
-    locations: ArrivalLocation[],
-    dates: [string, string],
-    nights: number,
-    filters: Record<string, unknown> | { raw: string } | null,
-): OnlyHotelPriceSearchEncryptPayload {
-    const [startDate, endDate] = dates;
-    return {
-        searchSource: 0,
-        searchCriterias: {
-            beginDates: [startDate, endDate],
-            arrivalLocations: locations,
-            nights: [{value: nights}],
-            roomCriterias: [
-                {passengers: [{age: 20, passengerType: 0}, {age: 20, passengerType: 0}]},
-            ],
-            reservationType: 2, // OnlyHotel
-            filters: addFilters(filters ?? {}),
-            paging: {pageNumber: 1, pageSize: API_CONFIG?.DEFAULT_PAGE_SIZE ?? 50},
-        },
-    };
-}
-
-/**
- * Создаёт payload для поиска по стране (type=0)
- */
-function buildPayloadForCountry(
-    locations: ArrivalLocation[],
-    dates: [string, string],
-    nights: number,
-    filters: Record<string, unknown> | { raw: string } | null,
-): OnlyHotelPriceSearchEncryptPayload {
-    const [startDate, endDate] = dates;
-    return {
-        searchSource: 0,
-        searchCriterias: {
-            beginDates: [startDate, endDate],
-            arrivalLocations: locations,
-            nights: [{value: nights}],
-            roomCriterias: [
-                {passengers: [{age: 20, passengerType: 0}, {age: 20, passengerType: 0}]},
-            ],
-            reservationType: 2, // OnlyHotel
-            filters: addFilters(filters ?? {}),
-            paging: {pageNumber: 1, pageSize: API_CONFIG?.DEFAULT_PAGE_SIZE ?? 50},
-        },
-    };
-}
+import {
+    ArrivalLocation,
+    ParsedFilters,
+    Passenger,
+    SearchPeriod,
+} from "../shared/domain/types";
+import {
+    OnlyHotelPriceSearchEncryptPayload,
+    OnlyHotelPriceSearchEncryptResponse,
+} from "../shared/api/types";
+import {logEncryptRequest, logEncryptResponse} from "../shared/api/logEncryptRequest";
+import {dynamicLinksQueryConfig} from "../shared/query/config";
+import {fetchDynamicLinksQuery} from "../shared/query/fetchQuery";
+import {dynamicLinksQueryKeys} from "../shared/query/keys";
+import {buildOnlyHotelPriceSearchPayload} from "./buildOnlyHotelPriceSearchPayload";
 
 /**
  * Шифрует поисковый запрос для OnlyHotel:
@@ -61,18 +22,44 @@ function buildPayloadForCountry(
  */
 export async function fetchPriceSearchEncrypt(
     locations: ArrivalLocation[],
-    dates: [string, string],
+    dates: SearchPeriod,
     nights: number,
-    filters: Record<string, unknown> | { raw: string } | null,
+    filters: ParsedFilters,
+    passengers: Passenger[],
 ): Promise<OnlyHotelPriceSearchEncryptResponse> {
     if (!Array.isArray(locations) || locations.length === 0) {
         throw new Error("locations array cannot be empty");
     }
 
-    const hasHotelLocation = locations.some(isHotelLocation);
-    const payload = hasHotelLocation
-        ? buildPayloadForHotel(locations, dates, nights, filters)
-        : buildPayloadForCountry(locations, dates, nights, filters);
+    return fetchDynamicLinksQuery({
+        queryKey: dynamicLinksQueryKeys.onlyHotelPriceSearchEncrypt({
+            locations,
+            dates,
+            nights,
+            filters,
+            passengers,
+        }),
+        staleTime: dynamicLinksQueryConfig.encryptRequest.staleTime,
+        gcTime: dynamicLinksQueryConfig.encryptRequest.gcTime,
+        queryFn: async () => {
+            const payload = buildOnlyHotelPriceSearchPayload({
+                locations,
+                dates,
+                nights,
+                filters,
+                passengers,
+            });
 
-    return await doRequestToServer(ONLY_HOTEL_ENDPOINTS.PRICE_SEARCH_ENCRYPT, payload, "POST");
+            logEncryptRequest("onlyhotel", ONLY_HOTEL_ENDPOINTS.PRICE_SEARCH_ENCRYPT, payload);
+
+            const response = await doRequestToServer<OnlyHotelPriceSearchEncryptResponse, OnlyHotelPriceSearchEncryptPayload>(
+                ONLY_HOTEL_ENDPOINTS.PRICE_SEARCH_ENCRYPT,
+                payload,
+            );
+
+            logEncryptResponse("onlyhotel", ONLY_HOTEL_ENDPOINTS.PRICE_SEARCH_ENCRYPT, response);
+
+            return response;
+        },
+    });
 }

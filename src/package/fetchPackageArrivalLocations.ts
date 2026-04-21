@@ -1,58 +1,80 @@
-import {ArrivalLocation} from "../types";
+import {
+    PackageArrivalLocationRequestPayload,
+    PackageArrivalLocationResponse,
+} from "../shared/api/types";
+import {ArrivalLocation, LocationType} from "../shared/domain/types";
 import {doRequestToServer, PACKAGE_ENDPOINTS} from "../api";
-import {DEFAULT_DEPARTURE, DEFAULT_DEPARTURE_FRIENDLY, DEFAULT_DEPARTURE_ID, LOCATION_TYPES} from "../constants";
+import {LOCATION_TYPES} from "../constants";
+import {dynamicLinksQueryConfig} from "../shared/query/config";
+import {fetchDynamicLinksQuery} from "../shared/query/fetchQuery";
+import {dynamicLinksQueryKeys} from "../shared/query/keys";
+import {
+    normalizeCountryLocation,
+    normalizeHotelLocation,
+} from "../shared/domain/arrivalLocation";
+import {buildPackageArrivalLocationRequestPayload} from "./buildPackageRequestPayloads";
+import {filterUniqueMatchingHotels} from "../utils";
 
 /**
- * Преобразует данные локации страны в стандартизированный формат
- */
-function mapCountryLocation(item: ArrivalLocation): ArrivalLocation {
-    return {
-        id: item.id,
-        name: item.name,
-        friendlyUrl: item.friendlyUrl,
-        type: item.type,
-        parent: item.parent,
-        children: item.children || [],
-    };
-}
-
-/**
- * Получает arrival локации для PackageTour на основе названий стран
+ * Получает arrival локации для PackageTour на основе списка направлений.
+ * Поддерживает как страны, так и точечные отели.
  *
- * @param countryNames - массив названий стран
+ * @param destinationNames - массив названий стран/отелей
  * @returns Promise<ArrivalLocation[]>
  */
-export async function fetchPackageArrivalLocations(countryNames: string[]): Promise<ArrivalLocation[]> {
-    if (!countryNames.length) {
-        throw new Error("Country names array cannot be empty");
+export async function fetchPackageArrivalLocations(destinationNames: string[]): Promise<ArrivalLocation[]> {
+    const normalizedDestinationNames = destinationNames
+        .map((name) => name.trim())
+        .filter(Boolean);
+
+    if (!normalizedDestinationNames.length) {
+        throw new Error("Destination names array cannot be empty");
     }
 
-    const processedLocations: ArrivalLocation[] = [];
+    return fetchDynamicLinksQuery({
+        queryKey: dynamicLinksQueryKeys.packageArrivalLocations(normalizedDestinationNames),
+        staleTime: dynamicLinksQueryConfig.packageArrivalLocations.staleTime,
+        gcTime: dynamicLinksQueryConfig.packageArrivalLocations.gcTime,
+        persistMaxAge: dynamicLinksQueryConfig.packageArrivalLocations.persistMaxAge,
+        queryFn: async () => {
+            const responses = await Promise.all(
+                normalizedDestinationNames.map((name) =>
+                    doRequestToServer<
+                        PackageArrivalLocationResponse,
+                        PackageArrivalLocationRequestPayload
+                    >(
+                        PACKAGE_ENDPOINTS.LIST_ARRIVAL_LOCATIONS,
+                        buildPackageArrivalLocationRequestPayload(name),
+                    ),
+                ),
+            );
 
-    for (const name of countryNames) {
-        const response = await doRequestToServer<any, { departureLocations: any[], text: string }>(
-            PACKAGE_ENDPOINTS.LIST_ARRIVAL_LOCATIONS,
-            {
-                departureLocations: [{
-                    id: DEFAULT_DEPARTURE_ID,
-                    name: DEFAULT_DEPARTURE,
-                    type: 5,
-                    friendlyUrl: DEFAULT_DEPARTURE_FRIENDLY
-                }],
-                text: name.trim()
-            },
-            "POST",
-        );
+            const uniqueLocations = filterUniqueMatchingHotels(
+                responses,
+                normalizedDestinationNames,
+            );
+            const processedLocations: ArrivalLocation[] = [];
 
-        const countryLocation = response.result?.locations.find(
-            (loc: ArrivalLocation) =>
-                loc.type === LOCATION_TYPES.COUNTRY && loc.name.trim().toUpperCase() === name.trim().toUpperCase()
-        );
+            for (const location of uniqueLocations) {
+                let processedLocation: ArrivalLocation | null = null;
 
-        if (countryLocation) {
-            processedLocations.push(mapCountryLocation(countryLocation));
-        }
-    }
+                switch (location.type as LocationType) {
+                    case LOCATION_TYPES.COUNTRY:
+                        processedLocation = normalizeCountryLocation(location);
+                        break;
+                    case LOCATION_TYPES.HOTEL:
+                        processedLocation = normalizeHotelLocation(location);
+                        break;
+                    default:
+                        continue;
+                }
 
-    return processedLocations;
+                if (processedLocation) {
+                    processedLocations.push(processedLocation);
+                }
+            }
+
+            return processedLocations;
+        },
+    });
 }
