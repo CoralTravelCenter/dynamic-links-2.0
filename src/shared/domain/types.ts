@@ -102,3 +102,49 @@ export const isCountryLocation = (location: ArrivalLocation): boolean =>
 
 export const isHotelLocation = (location: ArrivalLocation): boolean =>
     location.type === LocationType.Hotel;
+
+export type Product = "package" | "onlyhotel";
+export type DestinationKind = "hotel" | "to" | "widget";
+export interface SearchWindow {
+    mode: "relative" | "fixed" | "additional";
+    start: string;
+    end: string;
+    window: number;
+}
+
+export interface SearchPeriodInput {
+    period?: SearchPeriod;
+    depth?: number;
+    window?: number;
+}
+
+export interface OfferConstraints {
+    available?: boolean;
+    instant?: boolean;
+    price?: readonly [number, number];
+}
+
+interface CommonConditions extends SearchPeriodInput, OfferConstraints {
+    destinations: string[];
+    destinationKind: Exclude<DestinationKind, "widget">;
+    passengers: Passenger[];
+    filters: Filter[];
+    sort?: "price" | "rating" | "popularity";
+    dynamicValues: string[];
+}
+
+export type SearchConditions = CommonConditions & (
+    | {product: "package"; departure: DepartureLocation; flight: "auto" | "charter" | "all"; nights: number[]}
+    | {product: "onlyhotel"; departure?: never; flight?: never; nights: [number]; price?: never}
+);
+
+export interface SearchRun {
+    readonly id: symbol;
+    readonly source: "widget" | "redirect";
+    readonly today: string;
+    readonly deadline: number;
+    readonly signal: AbortSignal;
+    readonly tags: URLSearchParams;
+    readonly requests: Map<string, Promise<unknown>>;
+    requestCount: number;
+}

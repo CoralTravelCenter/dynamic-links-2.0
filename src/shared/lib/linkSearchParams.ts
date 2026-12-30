@@ -403,8 +403,8 @@ export function extractLinkSearchParams(target: HTMLAnchorElement): LinkSearchPa
     };
 }
 
-export function resolveLinkSearchDates(params: Pick<LinkSearchParams, "period" | "depth" | "nights">): SearchPeriod {
-    return params.period ?? calculateDates(params.depth, params.nights);
+export function resolveLinkSearchDates(params: Pick<LinkSearchParams, "period" | "depth" | "nights">, today?: string): SearchPeriod {
+    return params.period ?? calculateDates(params.depth, params.nights, today);
 }
 
 export function asOnlyHotelSearchParams(params: LinkSearchParams): OnlyHotelSearchParams {

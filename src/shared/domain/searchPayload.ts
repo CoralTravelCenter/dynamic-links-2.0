@@ -5,6 +5,7 @@ import {
     Filter,
     PagingCriteria,
     Passenger,
+    OfferConstraints,
     ParsedFilters,
     RoomCriteria,
     isCountryLocation,
@@ -68,4 +69,23 @@ export function buildAdditionalFilters(
     filters: ParsedFilters,
 ): Filter[] {
     return [...buildBaselineFilters(locations), ...addFilters(filters ?? {})];
+}
+
+export function offerConstraints(filters: Filter[]): OfferConstraints {
+    const availability = filters.find(f => f.type === 21)?.values ?? [];
+    const price = filters.find(f => f.type === 15);
+    const constraints: OfferConstraints = {
+        available: availability.some(v => v.id === "2"),
+        instant: availability.some(v => v.id === "1"),
+    };
+    if (price) {
+        const range = price.values[0]?.value;
+        if (!/^\d+-\d+$/.test(range) || price.values.length !== 1) throw new Error("Invalid price range");
+        const [low, high] = range.split("-").map(Number);
+        if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high) || low > high) {
+            throw new Error("Invalid price bounds");
+        }
+        constraints.price = [low, high];
+    }
+    return constraints;
 }

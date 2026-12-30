@@ -19,13 +19,14 @@ export async function getOnlyHotelRedirectUrl(
 ): Promise<string> {
     assertResolvedSearchParams(params, ONLY_HOTEL_VALIDATION_MESSAGES);
 
-    const locations = await fetchOnlyHotelLocations(params.destinationNames);
+    const locations = await fetchOnlyHotelLocations(params.destinationNames, "widget", params.run);
     const encryptResponse = await fetchPriceSearchEncrypt(
         locations,
         params.dates,
         params.nights,
         params.filters,
         params.passengers,
+        params.run,
     );
 
     return buildOnlyHotelRedirectUrl(encryptResponse.result ?? {});

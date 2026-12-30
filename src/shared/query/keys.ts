@@ -1,4 +1,6 @@
-import {ArrivalLocation, ParsedFilters, Passenger, SearchPeriod} from "../domain/types";
+import {ArrivalLocation, DestinationKind, ParsedFilters, Passenger, SearchPeriod} from "../domain/types";
+import {DEFAULT_DEPARTURE_ID} from "../../constants";
+import {normalizeLocationName} from "../domain/arrivalLocation";
 import {stableStringify} from "../lib/stableStringify";
 
 function toLocationIdentity(locations: ArrivalLocation[]) {
@@ -9,12 +11,12 @@ function toLocationIdentity(locations: ArrivalLocation[]) {
 }
 
 export const dynamicLinksQueryKeys = {
-    onlyHotelArrivalLocations(names: string[]) {
+    onlyHotelArrivalLocations(names: string[], kind: DestinationKind = "widget") {
         return [
             "dynamic-links",
             "onlyhotel",
             "arrival-locations",
-            stableStringify(names),
+            kind, stableStringify(names.map(normalizeLocationName)),
         ] as const;
     },
     onlyHotelPriceSearchEncrypt(params: {
@@ -34,12 +36,12 @@ export const dynamicLinksQueryKeys = {
             }),
         ] as const;
     },
-    packageArrivalLocations(names: string[]) {
+    packageArrivalLocations(names: string[], departureId: string = DEFAULT_DEPARTURE_ID, kind: DestinationKind = "widget") {
         return [
             "dynamic-links",
             "package",
             "arrival-locations",
-            stableStringify(names),
+            departureId, kind, stableStringify(names.map(normalizeLocationName)),
         ] as const;
     },
     packageAvailableDates(locations: ArrivalLocation[]) {
@@ -82,3 +84,8 @@ export const dynamicLinksQueryKeys = {
         ] as const;
     },
 };
+
+export function isDirectoryKey(key: readonly unknown[]): boolean {
+    return key[0] === "dynamic-links" && (key[1] === "package" || key[1] === "onlyhotel")
+        && key[2] === "arrival-locations";
+}

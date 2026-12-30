@@ -21,9 +21,9 @@ export async function getPackageRedirectUrl(
 ): Promise<string> {
     assertResolvedSearchParams(params, PACKAGE_VALIDATION_MESSAGES);
 
-    const arrivalLocations = await fetchPackageArrivalLocations(params.destinationNames);
-    const availableDates = await fetchPackageAvailableDates(arrivalLocations);
-    const availableNights = await fetchPackageAvailableNights(arrivalLocations, availableDates);
+    const arrivalLocations = await fetchPackageArrivalLocations(params.destinationNames, "widget", params.run);
+    const availableDates = await fetchPackageAvailableDates(arrivalLocations, params.run);
+    const availableNights = await fetchPackageAvailableNights(arrivalLocations, availableDates, params.run);
     const encryptResponse = await fetchPackagePriceSearchEncrypt(
         arrivalLocations,
         availableDates,
@@ -32,6 +32,7 @@ export async function getPackageRedirectUrl(
         params.nights,
         params.filters,
         params.passengers,
+        params.run,
     );
 
     return buildPackageRedirectUrl(encryptResponse.result ?? {});

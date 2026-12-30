@@ -1,29 +1,10 @@
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
+const directory = {
+    staleTime: 30 * 60_000,
+    gcTime: 60 * 60_000,
+    persistMaxAge: 30 * 60_000,
+} as const;
 
 export const dynamicLinksQueryConfig = {
-    onlyHotelArrivalLocations: {
-        staleTime: 30 * MINUTE,
-        gcTime: HOUR,
-        persistMaxAge: HOUR,
-    },
-    packageArrivalLocations: {
-        staleTime: 30 * MINUTE,
-        gcTime: HOUR,
-        persistMaxAge: HOUR,
-    },
-    packageAvailableDates: {
-        staleTime: 10 * MINUTE,
-        gcTime: 30 * MINUTE,
-        persistMaxAge: 30 * MINUTE,
-    },
-    packageAvailableNights: {
-        staleTime: 10 * MINUTE,
-        gcTime: 30 * MINUTE,
-        persistMaxAge: 30 * MINUTE,
-    },
-    encryptRequest: {
-        staleTime: MINUTE,
-        gcTime: 5 * MINUTE,
-    },
+    onlyHotelArrivalLocations: directory,
+    packageArrivalLocations: directory,
 } as const;

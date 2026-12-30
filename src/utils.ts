@@ -81,21 +81,31 @@ export function parseIntSafe(value: string | null, fallback: number): number {
  * @returns Кортеж содержащий [startDate, endDate] в формате YYYY-MM-DD
  * @throws Error если depth или nights невалидные
  */
-export function calculateDates(depth: number | undefined, nights: number | undefined): SearchPeriod {
-    const resolvedDepth = typeof depth === "number" && Number.isFinite(depth)
-        ? depth
-        : SEARCH_DEFAULTS.depthDays;
-    const resolvedNights = typeof nights === "number" && Number.isFinite(nights)
-        ? nights
-        : SEARCH_DEFAULTS.nights;
-    const today = new Date();
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() + resolvedDepth);
+export function calculateDates(depth: number | undefined, nights: number | undefined, today = moscowToday()): SearchPeriod {
+    const start = addDays(today, depth ?? SEARCH_DEFAULTS.depthDays);
+    return [start, addDays(start, nights ?? SEARCH_DEFAULTS.nights)];
+}
 
-    const endDate = new Date(startDate);
-    endDate.setDate(startDate.getDate() + resolvedNights);
+const moscowDate = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit",
+});
 
-    return [formatDate(startDate), formatDate(endDate)];
+export function moscowToday(now = new Date()): string {
+    return moscowDate.format(now);
+}
+
+// Calendar dates are advanced in UTC, independent of the visitor's time zone.
+export function addDays(day: string, count: number): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith("0000") || !Number.isSafeInteger(count)) {
+        throw new Error("Invalid calendar input");
+    }
+    const date = new Date(day + "T00:00:00Z");
+    if (formatDate(date) !== day) throw new Error("Invalid calendar date");
+    date.setUTCDate(date.getUTCDate() + count);
+    if (!(date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999)) {
+        throw new Error("Date outside Coral range");
+    }
+    return formatDate(date);
 }
 
 /**

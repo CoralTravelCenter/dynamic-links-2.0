@@ -1,10 +1,10 @@
+import type {SearchRun} from "../shared/domain/types";
 import {
     PackageAvailableDatesRequestPayload,
     PackageAvailableDatesResponse,
 } from "../shared/api/types";
 import {ArrivalLocation} from "../shared/domain/types";
 import {doRequestToServer, PACKAGE_ENDPOINTS} from "../api";
-import {dynamicLinksQueryConfig} from "../shared/query/config";
 import {fetchDynamicLinksQuery} from "../shared/query/fetchQuery";
 import {dynamicLinksQueryKeys} from "../shared/query/keys";
 import {buildPackageAvailableDatesRequestPayload} from "./buildPackageRequestPayloads";
@@ -17,20 +17,19 @@ import {buildPackageAvailableDatesRequestPayload} from "./buildPackageRequestPay
  * @throws Error если API вернул ошибку
  */
 export async function fetchPackageAvailableDates(
-    arrivalLocations: ArrivalLocation[]
+    arrivalLocations: ArrivalLocation[],
+    run?: SearchRun,
 ): Promise<PackageAvailableDatesResponse> {
     if (!arrivalLocations.length) {
         throw new Error("Arrival locations array cannot be empty");
     }
 
     return fetchDynamicLinksQuery({
+        run,
         queryKey: dynamicLinksQueryKeys.packageAvailableDates(arrivalLocations),
-        staleTime: dynamicLinksQueryConfig.packageAvailableDates.staleTime,
-        gcTime: dynamicLinksQueryConfig.packageAvailableDates.gcTime,
-        persistMaxAge: dynamicLinksQueryConfig.packageAvailableDates.persistMaxAge,
         queryFn: () => doRequestToServer<PackageAvailableDatesResponse, PackageAvailableDatesRequestPayload>(
             PACKAGE_ENDPOINTS.LIST_AVAILABLE_DATES,
-            buildPackageAvailableDatesRequestPayload(arrivalLocations),
+            buildPackageAvailableDatesRequestPayload(arrivalLocations), "POST", {run},
         ),
     });
 }

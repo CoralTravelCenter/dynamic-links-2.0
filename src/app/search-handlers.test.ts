@@ -339,7 +339,7 @@ describe("dynamic link search strategies", () => {
         );
     });
 
-    it("does not fetch twice for identical onlyhotel search within query cache window", async () => {
+    it("reuses only the directory and gets a new encrypted URL per click", async () => {
         const fetchMock = vi.fn()
             .mockResolvedValueOnce(createJsonResponse({
                 result: {
@@ -351,6 +351,9 @@ describe("dynamic link search strategies", () => {
                     redirectionUrl: "https://www.coral.ru/search",
                     queryParam: "encoded=onlyhotel",
                 },
+            }))
+            .mockResolvedValueOnce(createJsonResponse({
+                result: {redirectionUrl: "https://www.coral.ru/search", queryParam: "encoded=fresh"},
             }));
 
         vi.stubGlobal("fetch", fetchMock);
@@ -369,7 +372,8 @@ describe("dynamic link search strategies", () => {
         await executeSearchStrategy(target, strategy);
         await executeSearchStrategy(target, strategy);
 
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+        expect(window.open).toHaveBeenLastCalledWith(expect.stringContaining("encoded=fresh"), "_blank", "noopener,noreferrer");
         expect(window.open).toHaveBeenCalledTimes(2);
     });
 
@@ -523,7 +527,7 @@ describe("dynamic link search strategies", () => {
         });
         expect((error as Error).message).toContain("/endpoints/OnlyHotelProduct/ListArrivalLocations");
 
-        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(window.open).not.toHaveBeenCalled();
         expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
     });

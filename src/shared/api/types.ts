@@ -139,3 +139,34 @@ export interface PackagePriceSearchEncryptPayload {
 export interface PackagePriceSearchEncryptResponse
     extends ApiResponse<RedirectionResult> {
 }
+
+export type PriceSearchCriteria = OnlyHotelPriceSearchEncryptPayload | PackagePriceSearchEncryptPayload;
+
+export interface OfferRoom {
+    roomKey: string;
+    mealKey: string;
+    accommodationKey: string;
+    passengers: Array<{passengerType: number; age?: number}>;
+    stopSale: boolean;
+    isInstantConfirmation: boolean;
+}
+
+export interface PriceOffer {
+    offerId: string;
+    price: {amount: number; currency: string};
+    availability: number;
+    checkInDate: string;
+    checkOutDate: string;
+    stayNights: number;
+    rooms: OfferRoom[];
+    flight?: {flightDate: string; returnFlightDate: string; tourDays: number};
+}
+
+export interface PriceProduct {
+    hotel: {id: string};
+    offers: PriceOffer[];
+}
+
+export type PriceSearchResult =
+    | {status: "empty"; criteria: PriceSearchCriteria}
+    | {status: "found"; criteria: PriceSearchCriteria; products: PriceProduct[]};

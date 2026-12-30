@@ -1,3 +1,4 @@
+import type {SearchRun} from "../shared/domain/types";
 import {doRequestToServer, PACKAGE_ENDPOINTS} from "../api";
 import {
     ArrivalLocation,
@@ -11,7 +12,6 @@ import {
     PackagePriceSearchEncryptResponse,
 } from "../shared/api/types";
 import {logEncryptRequest, logEncryptResponse} from "../shared/api/logEncryptRequest";
-import {dynamicLinksQueryConfig} from "../shared/query/config";
 import {fetchDynamicLinksQuery} from "../shared/query/fetchQuery";
 import {dynamicLinksQueryKeys} from "../shared/query/keys";
 import {buildPackagePriceSearchPayload} from "./buildPackagePriceSearchPayload";
@@ -24,12 +24,14 @@ export async function fetchPackagePriceSearchEncrypt(
     nights: number,
     filters: ParsedFilters,
     passengers: Passenger[],
+    run?: SearchRun,
 ): Promise<PackagePriceSearchEncryptResponse> {
     if (!arrivalLocations.length) {
         throw new Error("Arrival locations array cannot be empty");
     }
 
     return fetchDynamicLinksQuery({
+        run,
         queryKey: dynamicLinksQueryKeys.packagePriceSearchEncrypt({
             locations: arrivalLocations,
             dates,
@@ -37,8 +39,6 @@ export async function fetchPackagePriceSearchEncrypt(
             filters,
             passengers,
         }),
-        staleTime: dynamicLinksQueryConfig.encryptRequest.staleTime,
-        gcTime: dynamicLinksQueryConfig.encryptRequest.gcTime,
         queryFn: async () => {
             const body: PackagePriceSearchEncryptPayload = buildPackagePriceSearchPayload({
                 arrivalLocations,
@@ -54,7 +54,7 @@ export async function fetchPackagePriceSearchEncrypt(
 
             const response = await doRequestToServer<PackagePriceSearchEncryptResponse, PackagePriceSearchEncryptPayload>(
                 PACKAGE_ENDPOINTS.PRICE_SEARCH_ENCRYPT,
-                body,
+                body, "POST", {run},
             );
 
             logEncryptResponse("package", PACKAGE_ENDPOINTS.PRICE_SEARCH_ENCRYPT, response);

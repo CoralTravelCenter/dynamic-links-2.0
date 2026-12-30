@@ -8,6 +8,10 @@ export interface B2CApiEndpoint {
 const B2C_ENDPOINT_PREFIX = "/endpoints";
 
 export const ONLY_HOTEL_ENDPOINTS = {
+    PRICE_SEARCH_LIST: {
+        method: "POST",
+        path: "/OnlyHotelProduct/PriceSearchList",
+    },
     LIST_ARRIVAL_LOCATIONS: {
         method: "POST",
         path: "/OnlyHotelProduct/ListArrivalLocations",
@@ -19,6 +23,10 @@ export const ONLY_HOTEL_ENDPOINTS = {
 } as const satisfies Record<string, B2CApiEndpoint>;
 
 export const PACKAGE_ENDPOINTS = {
+    PRICE_SEARCH_LIST: {
+        method: "POST",
+        path: "/PackageTourHotelProduct/PriceSearchList",
+    },
     LIST_ARRIVAL_LOCATIONS: {
         method: "POST",
         path: "/PackageTourHotelProduct/ListArrivalLocations",

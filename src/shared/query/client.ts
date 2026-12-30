@@ -15,7 +15,7 @@ export function getDynamicLinksQueryClient(): QueryClient {
             queries: {
                 staleTime: DEFAULT_STALE_TIME,
                 gcTime: DEFAULT_GC_TIME,
-                retry: 1,
+                retry: 0,
             },
             mutations: {
                 retry: 0,

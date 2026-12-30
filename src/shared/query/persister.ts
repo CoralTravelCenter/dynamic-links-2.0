@@ -1,77 +1,45 @@
 import type {QueryKey} from "@tanstack/query-core";
 import {stableStringify} from "../lib/stableStringify";
+import {isDirectoryKey} from "./keys";
 
-const DYNAMIC_LINKS_PERSISTENCE_PREFIX = "dynamic-links:query";
-const DYNAMIC_LINKS_PERSISTENCE_BUSTER = "dynamic-links-v1";
+const version = "dynamic-links-v2";
 
-interface PersistedQueryRecord<TData> {
+interface RecordData<T> {
     buster: string;
     createdAt: number;
-    data: TData;
+    data: T;
 }
 
-function canUseSessionStorage(): boolean {
+function storageKey(queryKey: QueryKey): string {
+    return "dynamic-links:query:" + stableStringify(queryKey);
+}
+
+export function readDirectoryRecord<T>(key: QueryKey, maxAge: number): RecordData<T> | null {
+    if (!isDirectoryKey(key) || typeof window === "undefined") return null;
     try {
-        return typeof window !== "undefined" && typeof window.sessionStorage !== "undefined";
+        const name = storageKey(key);
+        const value = window.sessionStorage.getItem(name);
+        if (!value) return null;
+        const record = JSON.parse(value) as RecordData<T>;
+        const age = Date.now() - record.createdAt;
+        if (record.buster === version && Number.isFinite(record.createdAt) &&
+            age >= 0 && age < maxAge && record.data != null) return record;
+        window.sessionStorage.removeItem(name);
     } catch {
-        return false;
+        // Storage access, parsing and even removal can fail in private browsing.
     }
+    return null;
 }
 
-function toPersistedQueryStorageKey(queryKey: QueryKey): string {
-    return `${DYNAMIC_LINKS_PERSISTENCE_PREFIX}:${stableStringify(queryKey)}`;
+export function readPersistedQueryData<T>(key: QueryKey, maxAge: number): T | null {
+    return readDirectoryRecord<T>(key, maxAge)?.data ?? null;
 }
 
-export function readPersistedQueryData<TData>(
-    queryKey: QueryKey,
-    maxAge: number,
-): TData | null {
-    if (!canUseSessionStorage()) {
-        return null;
-    }
-
-    const storageKey = toPersistedQueryStorageKey(queryKey);
-    const rawValue = window.sessionStorage.getItem(storageKey);
-
-    if (!rawValue) {
-        return null;
-    }
-
+export function persistQueryData<T>(key: QueryKey, data: T, createdAt = Date.now()): void {
+    if (!isDirectoryKey(key) || typeof window === "undefined") return;
     try {
-        const persistedRecord = JSON.parse(rawValue) as PersistedQueryRecord<TData>;
-        const isExpired = Date.now() - persistedRecord.createdAt > maxAge;
-        const isInvalidBuster = persistedRecord.buster !== DYNAMIC_LINKS_PERSISTENCE_BUSTER;
-
-        if (isExpired || isInvalidBuster) {
-            window.sessionStorage.removeItem(storageKey);
-            return null;
-        }
-
-        return persistedRecord.data;
+        window.sessionStorage.setItem(storageKey(key), JSON.stringify({buster: version, createdAt, data}));
     } catch {
-        window.sessionStorage.removeItem(storageKey);
-        return null;
-    }
-}
-
-export function persistQueryData<TData>(
-    queryKey: QueryKey,
-    data: TData,
-): void {
-    if (!canUseSessionStorage()) {
-        return;
-    }
-
-    const storageKey = toPersistedQueryStorageKey(queryKey);
-    const payload: PersistedQueryRecord<TData> = {
-        buster: DYNAMIC_LINKS_PERSISTENCE_BUSTER,
-        createdAt: Date.now(),
-        data,
-    };
-
-    try {
-        window.sessionStorage.setItem(storageKey, JSON.stringify(payload));
-    } catch {
-        window.sessionStorage.removeItem(storageKey);
+        // A failed cache write must not invalidate a successful search.
     }
 }

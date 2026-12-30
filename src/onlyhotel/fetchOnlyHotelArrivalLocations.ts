@@ -1,71 +1,25 @@
-import {OnlyHotelArrivalLocationRequestPayload, OnlyHotelArrivalLocationResponse} from "../shared/api/types";
-import {ArrivalLocation, LocationType} from "../shared/domain/types";
+import {OnlyHotelArrivalLocationResponse} from "../shared/api/types";
+import {ArrivalLocation, DestinationKind, SearchRun} from "../shared/domain/types";
+import {resolveArrivals} from "../shared/domain/arrivalLocation";
 import {doRequestToServer, ONLY_HOTEL_ENDPOINTS} from "../api";
-import {LOCATION_TYPES} from "../constants";
-import {filterUniqueMatchingHotels} from "../utils";
 import {dynamicLinksQueryConfig} from "../shared/query/config";
 import {fetchDynamicLinksQuery} from "../shared/query/fetchQuery";
 import {dynamicLinksQueryKeys} from "../shared/query/keys";
-import {
-    normalizeCountryLocation,
-    normalizeHotelLocation,
-} from "../shared/domain/arrivalLocation";
 
-/**
- * Получает локации для списка названий отелей/направлений.
- * Возвращает уникальные и корректно типизированные локации (страна/отель).
- */
-export async function fetchOnlyHotelLocations(hotelNames: string[]): Promise<ArrivalLocation[]> {
-    const normalizedHotelNames = hotelNames
-        .map((name) => name.trim())
-        .filter(Boolean);
-
-    if (!normalizedHotelNames.length) {
-        throw new Error("hotelNames must be a non-empty array");
-    }
-
-    return fetchDynamicLinksQuery({
-        queryKey: dynamicLinksQueryKeys.onlyHotelArrivalLocations(normalizedHotelNames),
-        staleTime: dynamicLinksQueryConfig.onlyHotelArrivalLocations.staleTime,
-        gcTime: dynamicLinksQueryConfig.onlyHotelArrivalLocations.gcTime,
-        persistMaxAge: dynamicLinksQueryConfig.onlyHotelArrivalLocations.persistMaxAge,
+export function fetchOnlyHotelLocations(
+    names: string[], kind: DestinationKind = "widget", run?: SearchRun,
+): Promise<ArrivalLocation[]> {
+    return resolveArrivals(names, kind, text => fetchDynamicLinksQuery({
+        ...dynamicLinksQueryConfig.onlyHotelArrivalLocations,
+        queryKey: dynamicLinksQueryKeys.onlyHotelArrivalLocations([text], kind),
+        run,
         queryFn: async () => {
-            const responses = await Promise.all(
-                normalizedHotelNames.map((name) =>
-                    doRequestToServer<OnlyHotelArrivalLocationResponse, OnlyHotelArrivalLocationRequestPayload>(
-                        ONLY_HOTEL_ENDPOINTS.LIST_ARRIVAL_LOCATIONS,
-                        {text: name},
-                    ),
-                ),
+            const payload = {text};
+            const response = await doRequestToServer<OnlyHotelArrivalLocationResponse, typeof payload>(
+                ONLY_HOTEL_ENDPOINTS.LIST_ARRIVAL_LOCATIONS, payload, "POST", {run},
             );
-
-            const uniqueLocations: ArrivalLocation[] = filterUniqueMatchingHotels(
-                responses,
-                normalizedHotelNames,
-            );
-
-            const processedLocations: ArrivalLocation[] = [];
-
-            for (const location of uniqueLocations) {
-                let processedLocation: ArrivalLocation | null = null;
-
-                switch (location.type as LocationType) {
-                    case LOCATION_TYPES.COUNTRY:
-                        processedLocation = normalizeCountryLocation(location);
-                        break;
-                    case LOCATION_TYPES.HOTEL:
-                        processedLocation = normalizeHotelLocation(location);
-                        break;
-                    default:
-                        continue;
-                }
-
-                if (processedLocation) {
-                    processedLocations.push(processedLocation);
-                }
-            }
-
-            return processedLocations;
+            if (!Array.isArray(response.result?.locations)) throw new Error("Missing Coral locations");
+            return response.result.locations;
         },
-    });
+    }));
 }
